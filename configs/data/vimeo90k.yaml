@@ -1,0 +1,8 @@
+data:
+  name: "vimeo90k"
+  root: "/data/vimeo_septuplet"
+  train_list: "sep_trainlist.txt"
+  val_list: "sep_testlist.txt"
+  clip_len: 7
+  crop_size: 256
+  random_flip: true

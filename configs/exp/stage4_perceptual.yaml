@@ -1,0 +1,25 @@
+# Stage 4: Perceptual Branch Fork -> Ours-Perceptual (Proposal Slide 13)
+model:
+  fixed_k: null
+  use_temporal_skip: true
+  dynamic_depth: true
+
+loss:
+  alpha_lr: 0.005
+  alpha_lr_end: 0.005
+  alpha_temp: 0.1
+  alpha_gate: 0.05
+  lambda_p0: 0.05
+  multi_exit: true
+  r1_weight: 5.0
+
+train:
+  stage: 4
+  batch_size: 4
+  lr: 2.0e-5
+  lr_d: 4.0e-5
+  max_steps: 80000
+  use_grad_checkpoint: true
+  freeze_entropy: false
+  entropy_lr_scale: 0.1
+  rate_sampling: "ultra_low_heavy"

@@ -1,0 +1,8 @@
+data:
+  name: "synthetic"
+  root: null
+  clip_len: 4
+  crop_size: 64
+  train_samples: 16
+  val_samples: 4
+  random_flip: true

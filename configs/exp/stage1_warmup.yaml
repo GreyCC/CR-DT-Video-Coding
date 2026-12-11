@@ -1,0 +1,22 @@
+# Stage 1: Codec + 1-Step Warmup (Proposal Slide 13)
+model:
+  fixed_k: 1
+  use_temporal_skip: false
+
+loss:
+  alpha_lr: 0.05
+  alpha_lr_end: 0.05
+  alpha_temp: 0.0
+  alpha_gate: 0.0
+  lambda_p0: 0.0
+  multi_exit: false
+
+train:
+  stage: 1
+  batch_size: 8
+  lr: 1.0e-4
+  max_steps: 250000
+  warmup_fixed_lambda_steps: 100000
+  warmup_lambda_d: 1024.0
+  use_grad_checkpoint: false
+  rate_sampling: "log_uniform"

@@ -1,0 +1,20 @@
+# Lightweight config for fast CPU unit tests, overfit checks, and CI smoke runs
+model:
+  scale_factor: 2
+  use_learnt_lr: true
+  hard_conditioning: true
+  use_temporal_skip: true
+  dynamic_depth: true
+  max_steps: 4
+  latent_channels: 32
+  hyper_channels: 24
+  lr_feat_channels: 16
+  resampler_channels: 24
+  resampler_blocks: 2
+  codec_channels: 32
+  naf_width: 24
+  naf_enc_blocks: [1, 1, 1]
+  naf_mid_blocks: 1
+  naf_dec_blocks: [1, 1, 1]
+  rate_embed_dim: 32
+  num_ar_slices: 4

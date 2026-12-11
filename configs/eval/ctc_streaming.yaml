@@ -1,0 +1,14 @@
+# Streaming GOP=32 CTC Evaluation Config (Proposal Slides 15-16)
+eval:
+  gop_size: 32
+  rate_points: [0.05, 0.25, 0.55, 0.85]
+  tile_size: null
+  tile_overlap: 32
+  precision: "fp32"
+  datasets:
+    - "UVG"
+    - "MCL-JCV"
+    - "HEVC-B"
+    - "HEVC-C"
+    - "HEVC-D"
+    - "HEVC-E"

@@ -1,0 +1,21 @@
+# Full ~36M-40M parameter budget matching Proposal Slide 4
+# Target: Module A (~2.5M) + Module B (~16M) + Module C (~18M) = ~36M-40M
+model:
+  scale_factor: 2
+  use_learnt_lr: true
+  hard_conditioning: true
+  use_temporal_skip: true
+  dynamic_depth: true
+  max_steps: 4
+  latent_channels: 320
+  hyper_channels: 288
+  lr_feat_channels: 64
+  resampler_channels: 224
+  resampler_blocks: 9
+  codec_channels: 384
+  naf_width: 64
+  naf_enc_blocks: [2, 2, 4]
+  naf_mid_blocks: 7
+  naf_dec_blocks: [2, 2, 2]
+  rate_embed_dim: 128
+  num_ar_slices: 4

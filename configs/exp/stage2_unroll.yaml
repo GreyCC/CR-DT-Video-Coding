@@ -1,0 +1,21 @@
+# Stage 2: Chunk Unroll & 4-Step CR-DT + Dynamic Complexity Gate (Proposal Slide 13)
+model:
+  fixed_k: null
+  use_temporal_skip: true
+  dynamic_depth: true
+
+loss:
+  alpha_lr: 0.05
+  alpha_lr_end: 0.05
+  alpha_temp: 0.1
+  alpha_gate: 0.05
+  lambda_p0: 0.0
+  multi_exit: true
+
+train:
+  stage: 2
+  batch_size: 4
+  lr: 5.0e-5
+  max_steps: 200000
+  use_grad_checkpoint: true
+  rate_sampling: "log_uniform"

@@ -1,0 +1,23 @@
+# Stage 3: Ultra-Low BPP Full Fine-Tune -> Ours-PSNR (Proposal Slide 13)
+model:
+  fixed_k: null
+  use_temporal_skip: true
+  dynamic_depth: true
+
+loss:
+  alpha_lr: 0.05
+  alpha_lr_end: 0.005
+  alpha_temp: 0.1
+  alpha_gate: 0.05
+  lambda_p0: 0.0
+  multi_exit: true
+
+train:
+  stage: 3
+  batch_size: 4
+  lr: 2.0e-5
+  lr_min: 1.0e-6
+  scheduler: "cosine"
+  max_steps: 150000
+  use_grad_checkpoint: true
+  rate_sampling: "ultra_low_heavy"
