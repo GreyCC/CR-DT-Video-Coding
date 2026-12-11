@@ -35,3 +35,32 @@ python3 scripts/train.py \
 - [Phase 1 Technical Design & 3-Persona Adversarial Peer Review](docs/phase1_technical_design.md)
 - [Experiment & Ablation Matrix](docs/experiment_ablation_matrix.md)
 - [Agent & Developer Guide (`AGENTS.md`)](AGENTS.md)
+
+## References
+
+This project builds upon and extends the following foundational works on Domain Transfer and hybrid neural video coding:
+
+1. **S. Jia, W.-C. Siu, P. Liu, and K. Jia**, *"Novel Nesting of Deep Learning Domain Transfer and Hybrid Video Coding for Video Compression,"* Research Square Preprint, Jan. 2026. [[PDF]](https://assets-eu.researchsquare.com/files/rs-8146081/v1_covered_4820b370-0005-4a3a-b730-65238798bbc5.pdf)
+2. **C.-C. Hui, W.-C. Siu, and N.-F. Law**, *"Domain Transfer in Latent Space (DTLS) Wins on Image Super-Resolution -- a Non-Denoising Model,"* arXiv preprint arXiv:2311.02358, Nov. 2023. [[arXiv]](https://arxiv.org/abs/2311.02358)
+
+<details>
+<summary>BibTeX</summary>
+
+```bibtex
+@article{jia2026novel,
+  title={Novel Nesting of Deep Learning Domain Transfer and Hybrid Video Coding for Video Compression},
+  author={Jia, Shaohua and Siu, Wan-Chi and Liu, Pengyu and Jia, Kebin},
+  journal={Research Square Preprint},
+  year={2026},
+  month={January}
+}
+
+@article{hui2023dtls,
+  title={Domain Transfer in Latent Space (DTLS) Wins on Image Super-Resolution -- a Non-Denoising Model},
+  author={Hui, Chun-Chuen and Siu, Wan-Chi and Law, Ngai-Fong},
+  journal={arXiv preprint arXiv:2311.02358},
+  year={2023},
+  month={November}
+}
+```
+</details>
