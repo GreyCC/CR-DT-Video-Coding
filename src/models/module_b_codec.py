@@ -141,8 +141,8 @@ class ParallelEntropyModel(nn.Module):
         xx = torch.arange(w, device=x.device).view(1, 1, 1, w)
         return ((yy + xx) % 2 == 0).to(x.dtype)
 
-    def forward(self, z: torch.Tensor, training: bool) -> Tuple[torch.Tensor, torch.Tensor]:
-        # z: [B, C_z, H_z, W_z] -> z_recon: [B, C_z, H_z, W_z], bits: [B]
+    def forward(self, z: torch.Tensor, training: bool) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        # z: [B, C_z, H_z, W_z] -> z_recon, content_bits, hyperprior_bits
         h_lat = self.hyper_enc(z)
         h_rate, h_recon = dual_path_quantize(h_lat, training)
         hyper_bits = gaussian_bits(h_rate, self.hyper_mean, self.hyper_scale)
@@ -175,7 +175,8 @@ class ParallelEntropyModel(nn.Module):
             sc = sc1 * anchor_mask + sc2 * (1.0 - anchor_mask)
             total_bits = total_bits + gaussian_bits(sr, mu, sc)
             prev_slices.append(sq)
-        return z_recon, total_bits
+        content_bits = total_bits - hyper_bits
+        return z_recon, content_bits, hyper_bits
 
 
 class LearntLRContextualCodec(nn.Module):
@@ -249,7 +250,7 @@ class LearntLRContextualCodec(nn.Module):
 
         z = self.encoder(torch.cat([x_lr, ctx], dim=1))
         z_mod = self.rate_gain.encode_gain(z, rate_norm)
-        z_hat, latent_bits = self.entropy(z_mod, training=training)
+        z_hat, latent_bits, hyperprior_bits = self.entropy(z_mod, training=training)
         z_dec = self.rate_gain.decode_gain(z_hat, rate_norm)
 
         dec_feat = self.decoder_body(z_dec)
@@ -262,5 +263,8 @@ class LearntLRContextualCodec(nn.Module):
             "x_hat_lr": x_hat_lr,
             "f_hat_lr": f_hat_lr,
             "flow_lr": flow,
-            "total_bits": latent_bits + motion_bits,
+            "content_bits": latent_bits,
+            "hyperprior_bits": hyperprior_bits,
+            "motion_bits": motion_bits,
+            "total_bits": latent_bits + hyperprior_bits + motion_bits,
         }

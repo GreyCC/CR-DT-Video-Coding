@@ -22,7 +22,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--model", type=str, default=str(ROOT / "configs/model/crdt_default.yaml"))
     p.add_argument("--data", type=str, default=str(ROOT / "configs/data/synthetic.yaml"))
     p.add_argument("--output-dir", type=str, default="runs/default")
-    p.add_argument("--resume", type=str, default=None)
+    resume_group = p.add_mutually_exclusive_group()
+    resume_group.add_argument("--resume", type=str, default=None, help="Continue the same stage with full optimizer/RNG state")
+    resume_group.add_argument("--init-from", type=str, default=None, help="Initialize model weights only for a new stage")
     p.add_argument("--max-steps", type=int, default=None)
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--dry-run", action="store_true")
@@ -37,6 +39,8 @@ def main() -> None:
     trainer = CRDTTrainer(cfg, output_dir=args.output_dir)
     if args.resume:
         trainer.load_checkpoint(args.resume)
+    elif args.init_from:
+        trainer.init_from_weights(args.init_from)
     summary = trainer.train(max_steps=args.max_steps, dry_run=args.dry_run)
     print(json.dumps(summary, indent=2))
 

@@ -66,7 +66,15 @@ class CRDTCompositeLoss(nn.Module):
         return torch.exp(log_min + rate_norm.clamp(0.0, 1.0) * (log_max - log_min))
 
     def charbonnier(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        return torch.sqrt((pred - target).pow(2) + self.eps ** 2).mean()
+        return torch.sqrt((pred - target).pow(2) + self.eps ** 2).flatten(1).mean(dim=1)
+
+    def sample_distortion(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        """Distortion per clip item before λ weighting and batch averaging."""
+        charb = self.charbonnier(pred, target)
+        ssim = torch.stack(
+            [compute_ms_ssim(pred[i:i + 1], target[i:i + 1]) for i in range(pred.shape[0])]
+        )
+        return charb + self.beta_ssim * (1.0 - ssim)
 
     def _perceptual_gradient_loss(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         # Lightweight multi-scale edge/texture perceptual proxy when LPIPS weights are offline
@@ -94,55 +102,62 @@ class CRDTCompositeLoss(nn.Module):
         # gt_clip: [B, T, 3, H, W], rate_norm: [B, 1]
         b, t_len, _, h, w = gt_clip.shape
         device = gt_clip.device
-        lambda_d = self.rate_to_lambda_d(rate_norm).mean()
+        lambda_d = self.rate_to_lambda_d(rate_norm).view(-1)
         r_bpp = outputs["mean_bpp"]
 
         # 2. Multi-Exit Distortion L_multiD with weights w_k proportional to k
         l_multid = torch.tensor(0.0, device=device)
         step_outputs = outputs["step_outputs"]
+        frame_multis = []
         for t in range(t_len):
             gt_t = gt_clip[:, t]
             steps_t = step_outputs[t]
             if self.multi_exit and len(steps_t) > 1:
                 weights = [float(k + 1) for k in range(len(steps_t))]
                 w_sum = sum(weights)
-                frame_d = torch.tensor(0.0, device=device)
+                frame_d = torch.zeros(b, device=device, dtype=gt_clip.dtype)
                 for wk, s_k in zip(weights, steps_t):
-                    d_k = self.charbonnier(s_k, gt_t) + self.beta_ssim * (1.0 - compute_ms_ssim(s_k, gt_t))
-                    frame_d = frame_d + (wk / w_sum) * d_k
+                    frame_d = frame_d + (wk / w_sum) * self.sample_distortion(s_k, gt_t)
             else:
-                s_last = steps_t[-1]
-                frame_d = self.charbonnier(s_last, gt_t) + self.beta_ssim * (1.0 - compute_ms_ssim(s_last, gt_t))
-            l_multid = l_multid + frame_d / float(t_len)
+                frame_d = self.sample_distortion(steps_t[-1], gt_t)
+            frame_multis.append(frame_d)
+        frame_distortion = torch.stack(frame_multis, dim=1).mean(dim=1)
+        l_multid = frame_distortion.mean()
 
         # 3. Annealed Learnt-LR Anchor Loss L_LR
         alpha_lr = self.alpha_lr_start + (self.alpha_lr_end - self.alpha_lr_start) * min(max(progress, 0.0), 1.0)
-        l_lr = F.l1_loss(outputs["lr_frames"], outputs["lr_bic_frames"].detach())
+        l_lr_per_clip = (outputs["lr_frames"] - outputs["lr_bic_frames"].detach()).abs().flatten(1).mean(dim=1)
+        l_lr = l_lr_per_clip.mean()
 
         # 4. Occlusion-Masked Temporal Warping Consistency L_temp
-        l_temp = torch.tensor(0.0, device=device)
+        l_temp_per_clip = torch.zeros(b, device=device, dtype=gt_clip.dtype)
         if self.alpha_temp > 0.0 and t_len > 1:
             recon = outputs["recon_clip"]
             flows_lr = outputs["flows_lr"]
             scale = float(h) / float(flows_lr.shape[-2])
+            temp_terms = []
             for t in range(1, t_len):
                 flow_hr = F.interpolate(flows_lr[:, t], size=(h, w), mode="bilinear", align_corners=False) * scale
                 warped_gt = flow_warp(gt_clip[:, t - 1], flow_hr.detach())
                 warped_rec = flow_warp(recon[:, t - 1], flow_hr.detach())
                 occ_mask = torch.exp(-20.0 * (gt_clip[:, t] - warped_gt).abs().mean(dim=1, keepdim=True))
-                l_temp = l_temp + (occ_mask * (recon[:, t] - warped_rec - (gt_clip[:, t] - warped_gt)).abs()).mean()
-            l_temp = l_temp / float(t_len - 1)
+                temp_terms.append((occ_mask * (recon[:, t] - warped_rec - (gt_clip[:, t] - warped_gt)).abs()).flatten(1).mean(dim=1))
+            l_temp_per_clip = torch.stack(temp_terms, dim=1).mean(dim=1)
+        l_temp = l_temp_per_clip.mean()
 
         # 5a. Rate-Modulated Perceptual + GAN Loss (Stage 4 only)
-        l_perc = torch.tensor(0.0, device=device)
-        lambda_p = self.lambda_p0 * ((1.0 - rate_norm.clamp(0.0, 1.0)) ** 2).mean()
+        l_perc_per_clip = torch.zeros(b, device=device, dtype=gt_clip.dtype)
+        lambda_p = self.lambda_p0 * ((1.0 - rate_norm.clamp(0.0, 1.0)) ** 2).view(-1)
         if self.lambda_p0 > 0.0:
             rec_flat = outputs["recon_clip"].reshape(b * t_len, 3, h, w)
             gt_flat = gt_clip.reshape(b * t_len, 3, h, w)
-            l_perc = self._perceptual_gradient_loss(rec_flat, gt_flat)
-            if discriminator is not None:
-                adv = F.softplus(-discriminator(rec_flat)).mean()
-                l_perc = l_perc + 0.05 * adv
+            for i in range(b):
+                sl = slice(i * t_len, (i + 1) * t_len)
+                p_i = self._perceptual_gradient_loss(rec_flat[sl], gt_flat[sl])
+                if discriminator is not None:
+                    p_i = p_i + 0.05 * F.softplus(-discriminator(rec_flat[sl])).mean()
+                l_perc_per_clip[i] = p_i
+        l_perc = l_perc_per_clip.mean()
 
         # 5b. Self-Supervised Detached Complexity Gate Loss L_gate
         l_gate = torch.tensor(0.0, device=device)
@@ -156,12 +171,13 @@ class CRDTCompositeLoss(nn.Module):
                 l_gate = l_gate + F.mse_loss(xi[:, t], target_xi)
             l_gate = l_gate / float(t_len)
 
-        total = (
-            r_bpp
-            + lambda_d * (l_multid + alpha_lr * l_lr + self.alpha_temp * l_temp)
-            + lambda_p * l_perc
-            + self.alpha_gate * l_gate
+        weighted_clip_loss = (
+            frame_distortion
+            + alpha_lr * l_lr_per_clip
+            + self.alpha_temp * l_temp_per_clip
+            + lambda_p * l_perc_per_clip
         )
+        total = r_bpp + (lambda_d * weighted_clip_loss).mean() + self.alpha_gate * l_gate
         return {
             "loss": total,
             "bpp": r_bpp.detach(),

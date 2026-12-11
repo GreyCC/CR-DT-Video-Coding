@@ -13,6 +13,7 @@ outputs/
 *.bin
 .DS_Store
 .env
+.conda-crdt/
 *.egg-info/
 dist/
 build/

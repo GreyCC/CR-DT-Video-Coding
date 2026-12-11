@@ -17,9 +17,19 @@ from src.data.transforms import (
 )
 
 
+def canonical_clip_id(identifier: str) -> str:
+    """Canonicalize manifest separators and optional sequences/ prefixes."""
+    value = identifier.strip().replace("\\", "/").strip("./")
+    if value.startswith("sequences/"):
+        value = value[len("sequences/"):]
+    return value.rstrip("/")
+
+
 def verify_disjoint_splits(train_ids: List[str], val_ids: List[str]) -> None:
-    """Raise ValueError if train and validation splits share any clip identifier."""
-    overlap: Set[str] = set(train_ids).intersection(set(val_ids))
+    """Raise ValueError if train and validation splits share a canonical clip identifier."""
+    train_canonical = {canonical_clip_id(v) for v in train_ids}
+    val_canonical = {canonical_clip_id(v) for v in val_ids}
+    overlap: Set[str] = train_canonical.intersection(val_canonical)
     if overlap:
         sample = sorted(list(overlap))[:5]
         raise ValueError(f"Train/val leakage detected ({len(overlap)} shared IDs): {sample}")
@@ -108,8 +118,10 @@ class FolderVideoDataset(Dataset):
     def __getitem__(self, idx: int) -> Dict[str, Any]:
         rel = self.clip_ids[idx]
         seq_dir = self.root / "sequences" / rel if (self.root / "sequences" / rel).exists() else self.root / rel
+        import re
         frame_paths = sorted(
-            [p for p in seq_dir.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg"}]
+            [p for p in seq_dir.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg"}],
+            key=lambda p: (0, int(re.findall(r"(\d+)", p.stem)[-1])) if re.findall(r"(\d+)", p.stem) else (1, p.stem),
         )
         if len(frame_paths) < self.clip_len:
             raise ValueError(f"Clip {seq_dir} has {len(frame_paths)} frames, need {self.clip_len}")

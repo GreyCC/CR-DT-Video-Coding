@@ -32,6 +32,8 @@ python3 scripts/train.py \
 
 ## Documentation
 
+- [Plan 1 — Before training](docs/01_before_training.md): correctness fixes, data audit, restart tests, and a bounded pilot ending in a Stage 1 launch decision.
+- [Plan 2 — Training, evaluation, and further improvement](docs/02_training_and_evaluation.md): staged production runs, actual-bitstream benchmarks, and evidence-driven experiments after that decision.
 - [Phase 1 Technical Design & 3-Persona Adversarial Peer Review](docs/phase1_technical_design.md)
 - [Experiment & Ablation Matrix](docs/experiment_ablation_matrix.md)
 - [Agent & Developer Guide (`AGENTS.md`)](AGENTS.md)

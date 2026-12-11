@@ -1,4 +1,7 @@
 # Stage 1: Codec + 1-Step Warmup (Proposal Slide 13)
+data:
+  clip_len: 3
+
 model:
   fixed_k: 1
   use_temporal_skip: false

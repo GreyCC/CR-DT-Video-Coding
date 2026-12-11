@@ -73,6 +73,9 @@ class CRDTVideoCodec(nn.Module):
         k_list: List[torch.Tensor] = []
         all_step_outputs: List[List[torch.Tensor]] = []
         frame_bpps: List[torch.Tensor] = []
+        content_bpps: List[torch.Tensor] = []
+        hyper_bpps: List[torch.Tensor] = []
+        motion_bpps: List[torch.Tensor] = []
 
         ref_x_lr = None
         ref_f_lr = None
@@ -120,6 +123,9 @@ class CRDTVideoCodec(nn.Module):
             xi_list.append(c_out["xi_t"])
             k_list.append(c_out["k_steps"])
             frame_bpps.append(b_out["total_bits"] / num_hr_pixels)
+            content_bpps.append(b_out["content_bits"] / num_hr_pixels)
+            hyper_bpps.append(b_out["hyperprior_bits"] / num_hr_pixels)
+            motion_bpps.append(b_out["motion_bits"] / num_hr_pixels)
 
         return {
             "recon_clip": torch.stack(recon_frames, dim=1),  # [B, T, 3, H, W]
@@ -131,5 +137,8 @@ class CRDTVideoCodec(nn.Module):
             "xi": torch.stack(xi_list, dim=1),  # [B, T, 1]
             "k_steps": torch.stack(k_list, dim=1),  # [B, T]
             "bpp_per_frame": torch.stack(frame_bpps, dim=1),  # [B, T]
+            "content_bpp_per_frame": torch.stack(content_bpps, dim=1),
+            "hyperprior_bpp_per_frame": torch.stack(hyper_bpps, dim=1),
+            "motion_bpp_per_frame": torch.stack(motion_bpps, dim=1),
             "mean_bpp": torch.stack(frame_bpps, dim=1).mean(),
         }
